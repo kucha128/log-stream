@@ -1,0 +1,492 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>日志监控系统</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            height: 100vh;
+            padding: 15px;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .container {
+            max-width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .header {
+            background: white;
+            border-radius: 8px;
+            padding: 12px 20px;
+            margin-bottom: 10px;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+            flex-shrink: 0;
+            display: flex;
+            align-items: center;
+            gap: 20px;
+        }
+
+        h1 {
+            color: #333;
+            margin: 0;
+            font-size: 18px;
+            flex-shrink: 0;
+        }
+
+        .status {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            flex-shrink: 0;
+        }
+
+        .status-indicator {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: #ccc;
+            animation: pulse 2s infinite;
+            flex-shrink: 0;
+        }
+
+        .status-indicator.connected {
+            background: #10b981;
+        }
+
+        .status-indicator.disconnected {
+            background: #ef4444;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.5; }
+        }
+
+        .controls {
+            background: white;
+            border-radius: 8px;
+            padding: 12px 20px;
+            margin-bottom: 10px;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+            flex-shrink: 0;
+        }
+
+        .button-group {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        button {
+            padding: 8px 16px;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 13px;
+            font-weight: 500;
+            transition: all 0.3s;
+        }
+
+        .btn-primary {
+            background: #667eea;
+            color: white;
+        }
+
+        .btn-primary:hover {
+            background: #5568d3;
+        }
+
+        .btn-danger {
+            background: #ef4444;
+            color: white;
+        }
+
+        .btn-danger:hover {
+            background: #dc2626;
+        }
+
+        .log-container {
+            background: white;
+            border-radius: 8px;
+            padding: 0;
+            flex: 1;
+            overflow: auto;
+            box-shadow: 0 2px 4px rgba(0, 0, 0, 0.1);
+        }
+
+        .log-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 13px;
+        }
+
+        .log-table thead {
+            position: sticky;
+            top: 0;
+            background: #1e293b;
+            color: white;
+            z-index: 10;
+        }
+
+        .log-table th {
+            padding: 10px 8px;
+            text-align: left;
+            font-weight: 600;
+            font-size: 12px;
+            border-bottom: 2px solid #334155;
+        }
+
+        .log-table tbody tr {
+            border-bottom: 1px solid #e5e7eb;
+            animation: slideIn 0.3s ease-out;
+        }
+
+        .log-table tbody tr:hover {
+            background: #f9fafb;
+        }
+
+        @keyframes slideIn {
+            from {
+                transform: translateX(-10px);
+                opacity: 0;
+            }
+            to {
+                transform: translateX(0);
+                opacity: 1;
+            }
+        }
+
+        .log-table td {
+            padding: 8px;
+            vertical-align: top;
+        }
+
+        .log-time {
+            color: #64748b;
+            white-space: nowrap;
+            font-size: 11px;
+            width: 165px;
+        }
+
+        .log-level {
+            width: 70px;
+            font-weight: 600;
+            text-transform: uppercase;
+            font-size: 11px;
+        }
+
+        .log-level-badge {
+            display: inline-block;
+            padding: 4px 8px;
+            border-radius: 4px;
+            color: white;
+        }
+
+        .level-error .log-level-badge {
+            background: #ef4444;
+        }
+
+        .level-warning .log-level-badge {
+            background: #f59e0b;
+        }
+
+        .level-info .log-level-badge {
+            background: #3b82f6;
+        }
+
+        .level-success .log-level-badge {
+            background: #10b981;
+        }
+
+        .log-message {
+            color: #1e293b;
+            white-space: pre-wrap;
+            word-break: break-word;
+            line-height: 1.4;
+            min-width: 200px;
+            font-size: 13px;
+        }
+
+        .log-data {
+            color: #64748b;
+            font-family: 'Courier New', monospace;
+            font-size: 11px;
+            max-width: 280px;
+            word-break: break-all;
+            line-height: 1.4;
+        }
+
+        .empty-state {
+            text-align: center;
+            color: #94a3b8;
+            padding: 30px;
+            font-size: 14px;
+        }
+
+        .stats {
+            display: flex;
+            gap: 15px;
+            flex-shrink: 0;
+        }
+
+        .stat-item {
+            color: #64748b;
+            font-size: 13px;
+            white-space: nowrap;
+        }
+
+        .stat-value {
+            font-weight: bold;
+            color: #333;
+        }
+        
+        .status-text {
+            font-size: 13px;
+            color: #333;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>📊 日志监控系统</h1>
+            <div class="status">
+                <div class="status-indicator" id="statusIndicator"></div>
+                <span class="status-text" id="statusText">正在连接...</span>
+            </div>
+            <div class="stats">
+                <div class="stat-item">
+                    接收日志: <span class="stat-value" id="logCount">0</span>
+                </div>
+                <div class="stat-item">
+                    连接时间: <span class="stat-value" id="connectionTime">--</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="controls">
+            <div class="button-group">
+                <button class="btn-primary" onclick="testLog()">📝 发送测试日志</button>
+                <button class="btn-danger" onclick="clearLogs()">🗑️ 清空日志</button>
+                <button class="btn-primary" onclick="reconnect()">🔄 重新连接</button>
+            </div>
+        </div>
+
+        <div class="log-container">
+            <table class="log-table">
+                <thead>
+                    <tr>
+                        <th>时间</th>
+                        <th>级别</th>
+                        <th>消息</th>
+                        <th>其他数据</th>
+                    </tr>
+                </thead>
+                <tbody id="logContainer">
+                    <tr>
+                        <td colspan="4" class="empty-state">等待日志数据...</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <script>
+        let ws = null;
+        let logCount = 0;
+        let connectionStartTime = null;
+
+        function connect() {
+            const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+            const wsUrl = `${protocol}//${window.location.host}`;
+            
+            ws = new WebSocket(wsUrl);
+
+            ws.onopen = () => {
+                console.log('WebSocket已连接');
+                updateStatus(true);
+                connectionStartTime = Date.now();
+                updateConnectionTime();
+            };
+
+            ws.onmessage = (event) => {
+                try {
+                    const data = JSON.parse(event.data);
+                    addLogEntry(data);
+                } catch (error) {
+                    console.error('解析日志数据失败:', error);
+                }
+            };
+
+            ws.onclose = () => {
+                console.log('WebSocket连接已关闭');
+                updateStatus(false);
+                setTimeout(connect, 3000); // 3秒后自动重连
+            };
+
+            ws.onerror = (error) => {
+                console.error('WebSocket错误:', error);
+                updateStatus(false);
+            };
+        }
+
+        function updateStatus(connected) {
+            const indicator = document.getElementById('statusIndicator');
+            const text = document.getElementById('statusText');
+            
+            if (connected) {
+                indicator.className = 'status-indicator connected';
+                text.textContent = '已连接';
+            } else {
+                indicator.className = 'status-indicator disconnected';
+                text.textContent = '未连接';
+            }
+        }
+
+        function updateConnectionTime() {
+            if (!connectionStartTime) return;
+            
+            const elapsed = Math.floor((Date.now() - connectionStartTime) / 1000);
+            const minutes = Math.floor(elapsed / 60);
+            const seconds = elapsed % 60;
+            
+            document.getElementById('connectionTime').textContent = 
+                `${minutes}分${seconds}秒`;
+            
+            setTimeout(updateConnectionTime, 1000);
+        }
+
+        function addLogEntry(data) {
+            const tbody = document.getElementById('logContainer');
+            
+            // 移除空状态提示
+            const emptyState = tbody.querySelector('.empty-state');
+            if (emptyState) {
+                emptyState.parentElement.remove();
+            }
+
+            // 创建表格行
+            const row = document.createElement('tr');
+            
+            // 根据日志级别添加样式
+            const level = data.level ? data.level.toLowerCase() : 'info';
+            row.className = `level-${level}`;
+
+            // 格式化时间（含毫秒）
+            const time = data.timestamp || new Date().toISOString();
+            const date = new Date(time);
+            const dateStr = date.toLocaleString('zh-CN', {
+                year: 'numeric',
+                month: '2-digit',
+                day: '2-digit',
+                hour: '2-digit',
+                minute: '2-digit',
+                second: '2-digit'
+            });
+            const ms = date.getMilliseconds().toString().padStart(3, '0');
+            const timeStr = `${dateStr}.${ms}`;
+
+            // 提取消息
+            const message = data.message || '';
+            
+            // 提取其他数据（排除已显示的字段）
+            const otherData = { ...data };
+            delete otherData.timestamp;
+            delete otherData.receivedAt;
+            delete otherData.level;
+            delete otherData.message;
+            delete otherData.type;
+            
+            const otherDataStr = Object.keys(otherData).length > 0 
+                ? JSON.stringify(otherData, null, 2) 
+                : '';
+
+            row.innerHTML = `
+                <td class="log-time">${escapeHtml(timeStr)}</td>
+                <td class="log-level">
+                    <span class="log-level-badge">${escapeHtml(level)}</span>
+                </td>
+                <td class="log-message">${escapeHtml(message)}</td>
+                <td class="log-data">${escapeHtml(otherDataStr)}</td>
+            `;
+
+            // 插入到顶部
+            tbody.insertBefore(row, tbody.firstChild);
+
+            // 更新计数
+            logCount++;
+            document.getElementById('logCount').textContent = logCount;
+
+            // 限制日志数量（保留最新的500条）
+            while (tbody.children.length > 500) {
+                tbody.removeChild(tbody.lastChild);
+            }
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        function clearLogs() {
+            const tbody = document.getElementById('logContainer');
+            tbody.innerHTML = '<tr><td colspan="4" class="empty-state">等待日志数据...</td></tr>';
+            logCount = 0;
+            document.getElementById('logCount').textContent = '0';
+        }
+
+        function reconnect() {
+            if (ws) {
+                ws.close();
+            }
+            connect();
+        }
+
+        async function testLog() {
+            const testLogs = [
+                { level: 'info', message: '这是一条测试信息', module: 'test' },
+                { level: 'success', message: '操作成功完成', module: 'test' },
+                { level: 'warning', message: '这是一条警告信息', module: 'test' },
+                { level: 'error', message: '发生错误', module: 'test', error: 'Test Error' }
+            ];
+
+            const randomLog = testLogs[Math.floor(Math.random() * testLogs.length)];
+
+            try {
+                const response = await fetch('/log', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify(randomLog)
+                });
+
+                const result = await response.json();
+                console.log('日志发送结果:', result);
+            } catch (error) {
+                console.error('发送日志失败:', error);
+                alert('发送日志失败: ' + error.message);
+            }
+        }
+
+        // 页面加载时连接WebSocket
+        connect();
+    </script>
+</body>
+</html>
+

@@ -1,0 +1,17 @@
+{
+  "name": "logstream",
+  "version": "1.0.0",
+  "description": "LogStream - 简单的日志HTTP服务器，支持WebSocket实时推送",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.18.2",
+    "ws": "^8.14.2"
+  },
+  "keywords": ["log", "websocket", "http"],
+  "author": "",
+  "license": "MIT"
+}
+
